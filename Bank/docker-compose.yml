@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: sberbank
+      POSTGRES_USER: sberbank
+      POSTGRES_PASSWORD: sberbank
+    volumes:
+      - ./db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sberbank -d sberbank"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    build: ./backend
+    environment:
+      DB_URL: "postgresql://sberbank:sberbank@db:5432/sberbank"
+      CORS_ORIGIN: "http://localhost:5173"
+      PORT: "8080"
+      TOKEN_TTL_HOURS: "24"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: "http://localhost:8080"
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
